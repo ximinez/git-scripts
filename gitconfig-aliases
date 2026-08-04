@@ -79,6 +79,8 @@
 	lines-changed = diff --compact-summary  upstream/develop
   diffr = diff @{upstream}
   diffbase = "!git diff $( gh base )"
+  diffmb = diff --merge-base
+  diffdiff = "!_() { if [[ $# -ne 4 ]] ; then echo Need exactly two pairs of commits to compare; exit 1; fi; diff -u --color=always <( git diffmb $1 $2 ) <( git diffmb $3 $4 ) | less; }; _"
   dr = d @{upstream}
   dcr = dc @{upstream}
   resetr = reset @{upstream}
