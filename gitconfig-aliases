@@ -78,12 +78,15 @@
   squash = "!_() { [ \"$#\" -ge 1 -a \"$#\" -le 2 ] && git checkout \"$1\" && git diff --exit-code && git pull && base=${2:-$( echo \"upstream/$(git head-branch upstream)\")} && parts=( $( echo \"$base\" | sed \"s/[/:]/\\n/\" ) ) && git fetch \"${parts[0]}\" && git merge --edit --log --verbose \"$base\" && git reset --hard \"$base\" && git merge --squash origin/\"$1\" && git diff --summary --exit-code origin/\"$1\" && git commit --verbose && git push --force-with-lease --no-verify || echo \"usage: git squash <branch> [<base branch>]\" >&2 && exit 1; }; _"
 	lines-changed = diff --compact-summary  upstream/develop
   diffr = diff @{upstream}
+  diffu = diff @{upstream}
   diffbase = "!git diff $( gh base )"
   diffmb = diff --merge-base
-  diffdiff = "!_() { if [[ $# -ne 4 ]] ; then echo Need exactly two pairs of commits to compare; exit 1; fi; diff -u --color=always <( git diffmb $1 $2 ) <( git diffmb $3 $4 ) | less; }; _"
   dr = d @{upstream}
+  du = d @{upstream}
   dcr = dc @{upstream}
+  dcu = dc @{upstream}
   resetr = reset @{upstream}
+  resetu = reset @{upstream}
   mc = merge --continue
   addconflicts = !git conflictmarkers || git adddiff $( git conflicts )
   addc = addconflicts
