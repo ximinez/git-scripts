@@ -61,7 +61,7 @@
   rl=recentlogs
   updateallbranches="!_() { set -f; for b in $( git recentbranchrefs) ; do if [[ \"$b\" == \"*\" || \"$b\" == \"+\" ]]; then continue; fi; remote=$( git config branch.$b.remote ) ; rbranch=$( git config branch.$b.merge ); if [[ \"$remote\" == \"\" || \"$rbranch\" == \"\" ]]; then continue; fi; git fetch $remote $rbranch:$b || continue ; done }; _"
   uab=updateallbranches
-  freshen = "!_() { rm -rI \"${@}\" build && git checkout; }; _"
+  freshen = "!_() { find . -maxdepth 1 -depth -name build -ok rm -rf {} \\; && git checkout; }; _"
   co = switch
   sw = switch
   # switches to the previous branch
