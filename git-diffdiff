@@ -82,6 +82,11 @@ else
     shift
 fi
 
+if [[ "$f" == "--" ]]
+then
+    shift
+fi
+
 diffmb()
 {
     git diff --merge-base "$@"
@@ -94,5 +99,6 @@ fi
 
 diff -u --minimal "${diffparam[@]}" \
     <( diffmb $base1 $branch1 "$@" ) \
-    <( diffmb $base2 $branch2 "$@" ) | less
+    <( diffmb $base2 $branch2 "$@" ) \
+    "$@" | less
 
