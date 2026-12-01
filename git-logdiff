@@ -10,7 +10,8 @@ push=$( git rev-parse --abbrev-ref --symbolic-full-name "@{push}" \
 if [[ "$1" == "--help" || "$1" == "-h" || \
   $# -lt 1 && "${remote}" == "" && "${push}" == "" ]]
 then
-  echo Usage: $( basename $0 ) [git-log-options...] [branch...]
+    self=$( basename $0 )
+  echo Usage: $self [--stack] [git-log-options...] [branch...]
   echo
   echo If more than one branch is provided, show history for each branch
   echo from the common ancestor of all of them.
@@ -20,6 +21,13 @@ then
   echo
   echo "If no branches provided, and the branch has remote(s), compare"
   echo with the remotes. Includes pull and push if they differ.
+  echo
+  echo "--stack: If specified, each branch will be treated as if it"
+  echo "  is a parent of the next branch. Intended to show the"
+  echo "  collective changes across, for example, a stack of PRs."
+  echo "Example: '$self --stack A B C' is roughly equivalent to"
+  echo "  '$self A B ; $self B C', except that the second"
+  echo "  command will only output the new commits from B to C."
   echo
   echo "git-log-options must be provided as '--option=value' or"
   echo "'-o=value' format to include a value. Otherwise 'value'"
@@ -31,13 +39,19 @@ fi
 # signature status "%G?"
 format='%C(auto)%h %G?%d %s'
 logopts=( --color --format="${format}" --reverse --first-parent )
+unset stack
 while [[ $# -ge 1 && "${1:0:1}" == "-" ]]
 do
-  # Assume this is a parameter to "git log"
-  # Must use "--option=value" form. Otherwise "value" will be detected
-  # as a branch
-  logopts+=( $1 )
-  shift
+    if [[ "$1" == "--stack" ]]
+    then
+        stack=1
+    else
+        # Assume this is a parameter to "git log"
+        # Must use "--option=value" form. Otherwise "value" will be detected
+        # as a branch
+        logopts+=( $1 )
+    fi
+    shift
 done
 
 if [[ $# -eq 0 ]]
@@ -57,22 +71,62 @@ then
 else
   branches=( "${@}" )
 fi
-base=$( git merge-base --octopus "${branches[@]}" )
-if [[ "${base}" == "" ]]
-then
-  echo Error: No common ancestor
-  exit 1
-fi
+
+getbase()
+{
+    base=$( git merge-base --octopus "$@" )
+    if [[ "${base}" == "" ]]
+    then
+      echo Error: No common ancestor
+      exit 1
+    fi
+    echo "$base"
+}
+
+base="$( getbase "${branches[@]}" )"
 
 logdiff()
 {
-  echo Common ancestor
-  git log "${logopts[@]}" -1 "${base}"
-  for branch in "${branches[@]}"
-  do
-    echo -e "\n-- ${branch}"
-    git --no-pager log "${logopts[@]}" "${base}..${branch}"
-  done
+    echo Common ancestor
+    git log "${logopts[@]}" -1 "${base}"
+    if [[ -n "$stack" ]]
+    then
+        origbase="${base}"
+        prev=$( git symbolic-ref -q --short "$base" || \
+            git describe --tags --exact-match "$base" 2>/dev/null || \
+            git name-rev --name-only --always "$base" )
+        ancestor="${prev}"
+        for branch in "${branches[@]}"
+        do
+            if [[ "${base}" != "${origbase}" ]] && \
+                git merge-base --is-ancestor "${branch}" "${prev}"
+            then
+                echo "Reverting back to ancestor"
+                base="${origbase}"
+                prev="${ancestor}"
+            fi
+
+            echo -e "\n-- ${prev}..${branch}"
+            git --no-pager log "${logopts[@]}" "${base}..${branch}"
+            nextbase=$( getbase "${branches[@]}" )
+            branches=( "${branches[@]:1}" )
+            echo -e "\nNextbase; ${nextbase}"
+            if [[ "${nextbase}" != "" ]] && \
+                git merge-base --is-ancestor "${origbase}" "${nextbase}"
+
+            then
+                echo "Updating base"
+                base="${nextbase}"
+                prev="${branch}"
+            fi
+        done
+    else
+        for branch in "${branches[@]}"
+        do
+            echo -e "\n-- ${branch}"
+            git --no-pager log "${logopts[@]}" "${base}..${branch}"
+        done
+    fi
 }
 
 logdiff | less
