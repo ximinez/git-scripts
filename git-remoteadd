@@ -6,6 +6,13 @@ _run()
   "${@}"
 }
 
+if [[ $1 == "--fetch" ]]
+then
+    shift
+    fetch="$1"
+    shift
+fi
+
 if [[ "$1" == "--upstream" && $# -eq 2 ]]
 then
   # Special case: Create upstream remotes based on origin
@@ -88,19 +95,22 @@ then
     _run git config --add remotes.upstreams "${upstreamgroup}"
   fi
 
-  _run git fetch --jobs=$(nproc) upstreams
+  _run git fetch $fetch --jobs=$(nproc) upstreams
 
   exit 0
 fi
 
 if [[ $# -le 1 ]]
 then
-  echo "Usage: $( basename $0 ) ( --upstream user | project user [...] )"
+  echo "Usage: $( basename $0 ) [--fetch \"fetch options\"] ( --upstream user | project user [...] )"
+  echo
+  echo -e "\tFetch options must be a single parameter, so quote carefully."
   exit 1
 fi
 
 project="$1"
 shift
+
 if [[ "${project}" == "" ]]
 then
   # Better to specify the name, but if you intentionally specify an
@@ -110,7 +120,9 @@ fi
 
 for u in "${@}"
 do
-  git remote add "${u}" "git@github.com:${u}/${project}.git"
+  _run git remote add "${u}" "git@github.com:${u}/${project}.git"
 done
-git fetch --jobs=$(nproc) --multiple "${@}"
+_run git fetch $fetch --jobs=$(nproc) --multiple "${@}"
 
+# If you fetch too much, "git gc --prune=now" is a good way to clean up
+# after removing the remote.
