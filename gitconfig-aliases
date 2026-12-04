@@ -12,8 +12,8 @@
   rbi = rollbackinteractive
   alias = "!_() { [ \"$#\" -eq 2 ] && git config --global alias.\"$1\" \"$2\" && exit 0 || echo \"usage: git alias <new alias> <original command>\" >&2 && exit 1; }; _"
   aliases = "!git config --get-regexp \"alias.*\" | sed \"s/[ ]/ = /\""
-  where = "!_() { git config --get \"alias.${1}\"; }; _"
   whereconfig = config --show-origin
+  where = "!_() { git whereconfig --get \"alias.${1}\"; }; _"
   safecommit = commit --verbose
   fixup = safecommit --fixup=HEAD
   f = fetch
@@ -61,7 +61,7 @@
   rl=recentlogs
   updateallbranches="!_() { set -f; for b in $( git recentbranchrefs) ; do if [[ \"$b\" == \"*\" || \"$b\" == \"+\" ]]; then continue; fi; remote=$( git config branch.$b.remote ) ; rbranch=$( git config branch.$b.merge ); if [[ \"$remote\" == \"\" || \"$rbranch\" == \"\" ]]; then continue; fi; git fetch $remote $rbranch:$b || continue ; done }; _"
   uab=updateallbranches
-  freshen = "!_() { find . -maxdepth 1 -depth -name build -ok rm -rf {} \\; && git checkout; }; _"
+  freshen = "!_() { find . -maxdepth 1 -depth -name build -ok rm -rf {} \\; && p=$( git config core.hookspath ); p=\"${p/#\\~\\//$HOME/}/post-checkout\"; if [[ -x \"$p\" ]]; then \"$p\" HEAD HEAD 1; fi; }; _"
   co = switch
   sw = switch
   # switches to the previous branch
@@ -102,7 +102,8 @@
   gredit = grepandedit
   editconflicts = "!_() { ${EDITOR:-gvim -p} $( git conflicts ); }; _"
 
-  ghrepo = "!_() { git rev-parse --abbrev-ref --symbolic-full-name $1\"@{u}\" | cut -d/ -f1 | xargs git remote get-url | sed -e 's/^[^:]*://' -e 's/.git$//'; }; _"
+  ghrepo = "!_() { git rev-parse --abbrev-ref --symbolic-full-name $1\"@{u}\" | cut -d/ -f1 | xargs git remote get-url | sed -e 's/^.*[/:]\\([^/]*\\/[^/]*\\).git/\\1/' ; }; _"
+  reponame = "!_() { git remote -v | grep $( git ghrepo \"$@\" ) | awk '{ print $1 }' | sort -u | head -1 ; }; _"
   currentbranch = rev-parse --abbrev-ref --symbolic-full-name "@"
 
   wl = worktree list
